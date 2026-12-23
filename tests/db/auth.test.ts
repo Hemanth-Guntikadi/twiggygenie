@@ -39,7 +39,7 @@ it("seeding twice changes nothing", async () => {
 });
 
 it("has row level security on, with no policies, on every table", async () => {
-  const open = await db.$queryRaw`select relname::text from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and relkind='r' and not relrowsecurity`;
+  const open = await db.$queryRaw`select relname::text from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='twiggy_genie' and relkind='r' and not relrowsecurity`;
   expect(open).toEqual([]);
-  expect(await db.$queryRaw`select policyname::text from pg_policies where schemaname='public'`).toEqual([]);
+  expect(await db.$queryRaw`select policyname::text from pg_policies where schemaname='twiggy_genie'`).toEqual([]);
 });

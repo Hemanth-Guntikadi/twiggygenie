@@ -1,6 +1,3 @@
--- CreateSchema
-CREATE SCHEMA IF NOT EXISTS "public";
-
 -- CreateEnum
 CREATE TYPE "Diet" AS ENUM ('veg', 'eggetarian', 'nonveg', 'jain');
 
@@ -324,7 +321,7 @@ ALTER TABLE "group_carts" ADD CONSTRAINT "group_carts_host_user_id_fkey" FOREIGN
 ALTER TABLE "group_carts" ADD CONSTRAINT "group_carts_cart_id_fkey" FOREIGN KEY ("cart_id") REFERENCES "carts"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 
--- Supabase exposes the public schema over its Data API. RLS with no policies denies that API every row.
+-- Supabase can expose schemas over its Data API. RLS with no policies denies that API every row.
 -- The app connects as the table owner, which bypasses RLS, so services also scope each query by user.
 ALTER TABLE "users" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "sessions" ENABLE ROW LEVEL SECURITY;

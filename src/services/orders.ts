@@ -7,7 +7,7 @@ import { unlabelledAllergens } from "@/domain/guardrails";
 import { buildSchedule, canTransition, statusAt, timeline } from "@/domain/lifecycle";
 import { safeName } from "@/domain/untrusted";
 import type { Order, OrderItem, User } from "@/generated/prisma/client";
-import { cartView, loadCart, type LoadedCart } from "./cart";
+import { cartView, loadCart, lockCart, type LoadedCart } from "./cart";
 import { dishProblem, limitsFor, type Stated } from "./rules";
 
 type PreviewArgs = Stated & { acceptedTotal?: number };
@@ -67,7 +67,7 @@ export async function placeOrder(user: User, confirmationId: string) {
   const idHash = sha256(confirmationId.trim());
   const outcome = await db.$transaction(async (tx) => {
     // Lock the cart first, so two confirmations for the same cart cannot both succeed.
-    await tx.$queryRaw`select id from carts where user_id = ${user.id} for update`;
+    await lockCart(user.id, tx);
     const at = now();
     const p = await tx.orderPreview.findFirst({ where: { idHash, userId: user.id } });
     if (!p) throw invalid("That confirmation id is not valid.");

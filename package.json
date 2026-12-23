@@ -48,7 +48,8 @@
     "db:seed": "tsx scripts/seed.ts",
     "db:dev": "tsx scripts/dev-db.ts",
     "eval": "tsx scripts/eval.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "check:env": "tsx scripts/check-env.ts"
   },
   "overrides": {
     "mysql2": "^3.27.0"

@@ -15,6 +15,8 @@ export async function loadCart(userId: string, tx: Tx = db) {
   await tx.cart.createMany({ data: [{ userId }], skipDuplicates: true });
   return tx.cart.findUniqueOrThrow({ where: { userId }, include });
 }
+/** Takes the row lock on this user's cart until the transaction ends. */
+export const lockCart = (userId: string, tx: Tx) => tx.cart.updateMany({ where: { userId }, data: { updatedAt: new Date() } });
 export type LoadedCart = Awaited<ReturnType<typeof loadCart>>;
 
 export function cartView(user: User, cart: LoadedCart) {
@@ -48,7 +50,7 @@ export async function setCartItem(user: User, a: SetItem) {
   }
   await loadCart(user.id);
   return db.$transaction(async (tx) => {
-    await tx.$queryRaw`select id from carts where user_id = ${user.id} for update`; // serialise edits to one cart
+    await lockCart(user.id, tx); // serialise edits to one cart
     let cart = await loadCart(user.id, tx);
     if (a.quantity > 0 && cart.items.length && cart.restaurantId !== dish.restaurantId) {
       const current = cart.items[0].dish.restaurant;

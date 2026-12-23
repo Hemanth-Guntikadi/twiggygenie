@@ -5,6 +5,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
 import type { TestProject } from "vitest/node";
 import { PrismaClient } from "@/generated/prisma/client";
+import { databaseUrl, DB_SCHEMA } from "@/lib/database-url";
 import { seed } from "@/services/seed";
 import { startPg } from "../scripts/pg";
 
@@ -33,7 +34,7 @@ export default async function setup(project: TestProject) {
     await admin.query("create database twiggy_building");
     const building = url("twiggy_building");
     execFileSync(process.execPath, ["node_modules/prisma/build/index.js", "migrate", "deploy"], { env: { ...process.env, DIRECT_URL: building, DATABASE_URL: building }, stdio: "pipe" });
-    const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: building }) });
+    const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl(building) }, { schema: DB_SCHEMA }) });
     await seed(db);
     await db.$disconnect();
     await admin.query(`alter database twiggy_building rename to "${template}"`);
