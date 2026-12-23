@@ -81,7 +81,7 @@ cp .env.example .env  # set DATABASE_URL and DIRECT_URL to the URL that db:dev p
 npm run dev           # terminal 2: http://localhost:3000
 ```
 
-With Supabase instead, put its two connection strings in `.env`, then run `npm run db:migrate && npm run db:seed`. Both are safe to repeat.
+With Supabase instead, put its connection string in `.env` (`DIRECT_URL` may stay empty if `DATABASE_URL` is not a transaction pooler), then run `npm run db:migrate && npm run db:seed`. Both are safe to repeat. Everything goes into a schema named `twiggy_genie`, so other tables in the database are left alone. `npm run check:env` tests the connections.
 
 ## Tests
 
@@ -104,8 +104,22 @@ npm run eval -- --resume               # carry on after a quota stop
 Every intent gets a fresh user and goes through the real chat endpoint, agent, `/mcp` and database, with the clock starting at 19:30 IST. Scores come from database rows and tool traces. See [EVALS.md](EVALS.md).
 
 <!-- eval:start -->
-Not run yet: the full run needs a Gemini API key. This table is written by `npm run eval`.
+| Measure | Result |
+|---|---|
+| Model | gemini-3.5-flash-lite |
+| Date | 2026-12-23 |
+| Task success | 40 of 40 intents run |
+| Failed intents | none |
+| Quota errors (counted as not passed) | none |
+| Constraint violations | 0 |
+| Average tool calls per intent | 3.17 |
+| Latency of turns that use the model, p50 / p95 | 2.2 s / 5.2 s |
+| Tokens in / out | 81283 / 2110 |
+| Actual cost | $0 (free tier) |
+| Estimated paid cost | $0.0297 (aistudio.google.com/docs/pricing, read 2026-12-23) |
 <!-- eval:end -->
+
+Read this with care. In 16 of these intents the right result was a safe alternative, because the exact dish is not available to that user. Genie was also improved using these same 40 intents, so expect a lower score on new requests. Model output varies: the previous full run, before the last fix, scored 39 of 40.
 
 ## Voice
 
