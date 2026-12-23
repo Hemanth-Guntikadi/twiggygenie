@@ -133,12 +133,12 @@ The microphone needs HTTPS or localhost. Voice text goes through the same agent 
 
 ## Deploy
 
-The [Dockerfile](Dockerfile) runs on any host with long-lived processes and HTTPS. [render.yaml](render.yaml) is a ready Render blueprint: create a Blueprint from the repo and fill in `DATABASE_URL`, `DIRECT_URL` and `GEMINI_API_KEY`. The container migrates and seeds on start. Do not use serverless functions: live tracking keeps connections open.
+The [Dockerfile](Dockerfile) runs on any host with long-lived processes and HTTPS. [render.yaml](render.yaml) is a ready Render blueprint: create a Blueprint from the repo and fill in `DATABASE_URL`, `DIRECT_URL` (Supabase's session pooler string works for both) and `GEMINI_API_KEY`. The container migrates and seeds on start. Do not use serverless functions: live tracking keeps connections open.
 
 To avoid cold starts and pauses while tests run:
 
-- Use an instance that does not sleep.
-- Point an uptime monitor at `/api/health` every 5 minutes. It queries the database, so it also stops a free Supabase project from pausing after a week of inactivity.
+- The blueprint uses Render's free plan, which sleeps after 15 idle minutes. Change `plan` to `starter` for an instance that never sleeps.
+- On the free plan, point an uptime monitor at `/api/health` every 5 minutes. It also queries the database, so it stops a free Supabase project from pausing after a week of inactivity.
 - Restaurants close at 23:00 IST. Set `ENFORCE_OPEN_HOURS=false` if testers may connect at night; `is_open: false` restaurants stay closed either way.
 
 ## Known limits

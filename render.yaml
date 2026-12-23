@@ -4,11 +4,12 @@ services:
     name: twiggy-genie
     runtime: docker
     region: singapore
-    plan: starter # the free plan sleeps after 15 idle minutes and would time out the first test
+    plan: free # sleeps after 15 idle minutes: keep an uptime monitor on /api/health, or use "starter"
     healthCheckPath: /api/health
     envVars:
       - { key: DATABASE_URL, sync: false }
       - { key: DIRECT_URL, sync: false }
       - { key: GEMINI_API_KEY, sync: false }
       - { key: ENFORCE_OPEN_HOURS, value: "false" }
+      - { key: DB_POOL_MAX, value: "5" }
       - { key: GEMINI_MODEL, value: gemini-3.5-flash-lite }
