@@ -9,7 +9,11 @@ export const MAX_QUANTITY = 50;
 const include = { items: { include: { dish: { include: { restaurant: true } } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] } } satisfies Prisma.CartInclude;
 
 export async function loadCart(userId: string, tx: Tx = db) {
-  return tx.cart.upsert({ where: { userId }, create: { userId }, update: {}, include });
+  const found = await tx.cart.findUnique({ where: { userId }, include });
+  if (found) return found;
+  // Not upsert: Prisma's upsert can fail when a new user's first requests arrive together.
+  await tx.cart.createMany({ data: [{ userId }], skipDuplicates: true });
+  return tx.cart.findUniqueOrThrow({ where: { userId }, include });
 }
 export type LoadedCart = Awaited<ReturnType<typeof loadCart>>;
 

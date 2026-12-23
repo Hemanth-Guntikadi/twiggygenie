@@ -76,6 +76,13 @@ describe("cart", () => {
     expect(await setCartItem(user, { dishId: other.id, quantity: 0 })).toMatchObject({ items: [], total: 0, restaurant: null });
     for (const quantity of [-1, 1.5, 51]) await expect(setCartItem(user, { dishId: "D0001", quantity })).rejects.toMatchObject({ code: "INVALID_INPUT" });
   });
+  it("survives parallel first requests from a new user", async () => {
+    for (let i = 0; i < 5; i++) {
+      const { user } = await newUser();
+      await Promise.all([viewCart(user), viewCart(user), setCartItem(user, { dishId: "D0001", quantity: 1 }), viewCart(user), previewOrder(user).catch((e) => expect(e.code).toBe("CART_EMPTY"))]);
+      expect((await viewCart(user)).total).toBe(343);
+    }
+  });
   it("refuses closed restaurants at add, preview and place", async () => {
     const { user } = await newUser();
     const shut = await db.dish.findFirstOrThrow({ where: { restaurantId: "R013" } });
