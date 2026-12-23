@@ -1,0 +1,13 @@
+# Render Blueprint: one long-running Node service over HTTPS, which SSE and /mcp need.
+services:
+  - type: web
+    name: twiggy-genie
+    runtime: docker
+    region: singapore
+    plan: starter # the free plan sleeps after 15 idle minutes and would time out the first test
+    healthCheckPath: /api/health
+    envVars:
+      - { key: DATABASE_URL, sync: false }
+      - { key: DIRECT_URL, sync: false }
+      - { key: GEMINI_API_KEY, sync: false }
+      - { key: GEMINI_MODEL, value: gemini-3.8-flash }

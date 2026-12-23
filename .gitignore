@@ -11,3 +11,5 @@ playwright-report
 src/generated
 coverage
 *.log
+.next-*
+eval-results/*.partial.json
