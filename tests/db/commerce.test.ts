@@ -36,6 +36,11 @@ describe("search", () => {
     expect(egg.restaurants.flatMap((r) => r.dishes).every((d) => /egg fried rice/i.test(d.name))).toBe(true);
     expect((await searchRestaurants(user, { query: "desserts" })).total_matching_dishes).toBeGreaterThan(0);
   });
+  it("offers the cheapest safe dishes when nothing is within budget", async () => {
+    const { user } = await newUser({ city: "Hyderabad", diet: "veg", allergens: ["tree_nut"] });
+    const r = await searchRestaurants(user, { query: "dessert", cuisine: "Desserts", maxTotal: 150 });
+    expect(r.closest[0].price).toBeLessThan(200);
+  });
   it("reads taste and diet words in the query as filters", async () => {
     const { user } = await newUser();
     const all = async (query: string) => (await searchRestaurants(user, { query, limit: 20 })).restaurants.flatMap((r) => r.dishes);

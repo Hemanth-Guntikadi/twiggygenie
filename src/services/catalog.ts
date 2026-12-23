@@ -112,7 +112,9 @@ export async function searchRestaurants(user: User, args: SearchArgs) {
       // Dropping any one wish was not enough. Another dish within the same price, time and spice limits
       // is more useful than the right word at four times the price, so give up the wording first.
       const sameLimits = safe.filter((d) => Object.entries(wants).every(([k, f]) => k === "text" || k === "cuisine" || f(d)));
-      closest = rank(sameLimits.length ? sameLimits : safe).slice(0, 2).map((d) => ({ ...dishView(user, d, d.restaurant), restaurant_id: d.restaurantId, restaurant_name: safeName(d.restaurant.name), misses: "several" }));
+      const fallback = rank(sameLimits.length ? sameLimits : safe);
+      if (!sameLimits.length && maxPrice < Infinity) fallback.sort((x, y) => x.price - y.price); // nothing is within budget: nearest to it first
+      closest = fallback.slice(0, 2).map((d) => ({ ...dishView(user, d, d.restaurant), restaurant_id: d.restaurantId, restaurant_name: safeName(d.restaurant.name), misses: "several" }));
     }
     closest = closest.slice(0, 5);
   }

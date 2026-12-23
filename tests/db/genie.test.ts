@@ -191,6 +191,11 @@ describe("no match", () => {
     expect(prices.length).toBeGreaterThan(0);
     expect(Math.max(...prices)).toBeLessThanOrEqual(200);
   });
+  it("suggests what resembles the request, not the model's last rewording", async () => {
+    const s = await session({ city: "Pune", diet: "veg", budget: 400 });
+    const a = await s.say("order 10 paneer biryanis for the office", [[["search_restaurants", { query: "paneer biryani" }]], [["search_restaurants", { cuisine: "Biryani" }]]]);
+    expect(a.text).toMatch(/Closest: [^·]*Paneer/);
+  });
   it("lets the model retry once, then stops it from searching in circles", async () => {
     const s = await session({ city: "Pune", diet: "veg" });
     const a = await s.say("order 10 paneer biryanis", [[["search_restaurants", { query: "paneer biryani", cuisine: "Biryani" }]], [["search_restaurants", { query: "biryani" }]]]);

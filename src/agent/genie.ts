@@ -282,6 +282,9 @@ export async function* runTurn(i: TurnInput): AsyncGenerator<GenieEvent, TurnRes
     const userSaid = (query: string) => query.toLowerCase().split(/\W+/).some((w) => w.length > 2 && spoken.includes(w.replace(/s$/, "")));
     let misses = 0;
     const opening = said;
+    let nearby: Output<"search_restaurants">["closest"] = [];
+    const wanted = i.text.toLowerCase().split(/\W+/).filter((w) => w.length > 3).map((w) => w.replace(/s$/, ""));
+    const likeness = (name: string) => wanted.filter((w) => name.toLowerCase().includes(w)).length;
     const whatIFound = () => (state.shown.length
       ? `${lang === "en" ? "Here is what I found" : lang === "hi" ? "यह मिला" : "Yeh mila"}: ${state.shown.slice(0, 3).map((s) => s.replace(/ \[[RD]\d+\]/g, "")).join("; ")}. ${lang === "en" ? "Would you like one of these?" : lang === "hi" ? "इनमें से कुछ चलेगा?" : "Inme se kuch chalega?"}`
       : say.failed(lang));
@@ -337,7 +340,13 @@ export async function* runTurn(i: TurnInput): AsyncGenerator<GenieEvent, TurnRes
           if (r.ok && (call.name === "track_order" || call.name === "cancel_order")) yield { t: "order", order: r.data };
           if (r.ok && call.name === "search_restaurants") {
             const found = r.data as Output<"search_restaurants">;
-            if (!found.total_matching_dishes) misses++;
+            if (!found.total_matching_dishes) {
+              misses++;
+              // Suggest what resembles the user's own words, not whatever the last rewording of the search came near.
+              nearby = [...nearby, ...found.closest].filter((d, n, all) => all.findIndex((x) => x.dish_id === d.dish_id) === n)
+                .map((d) => ({ d, like: likeness(d.name) })).sort((x, y) => y.like - x.like).map((x) => x.d);
+              found.closest = nearby.slice(0, 5);
+            }
             // One retry with other words is useful. After that, or when safety hid the matches, answer from the facts.
             if (!found.total_matching_dishes && (misses > 1 || found.hidden_by_diet_or_allergens) && !cartChanged && !calls.some((x) => x !== call && x.name === "search_restaurants")) {
               compact(call.name, found, state);
