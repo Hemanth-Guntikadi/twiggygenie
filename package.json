@@ -49,5 +49,8 @@
     "db:dev": "tsx scripts/dev-db.ts",
     "eval": "tsx scripts/eval.ts",
     "test:e2e": "playwright test"
+  },
+  "overrides": {
+    "mysql2": "^3.27.0"
   }
 }
