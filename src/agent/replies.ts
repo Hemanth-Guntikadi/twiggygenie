@@ -43,6 +43,19 @@ export const say = {
   twoOfWhat: (l: Lang, n: number) => pick(l, `Your cart is empty, so I'm not sure what to make ${n}. Which dish would you like?`, `Cart khali hai. ${n} kiska karna hai? Kaunsi dish chahiye?`, `कार्ट खाली है। ${n} किसका करना है? कौन सी डिश चाहिए?`),
   whichItem: (l: Lang, c: Cart, n?: number) => pick(l, `Which one${n ? ` should be ${n}` : ""}: ${c.items.map((i) => i.name).join(" or ")}?`, `Kaunsa${n ? ` ${n} karna hai` : ""}: ${c.items.map((i) => i.name).join(" ya ")}?`, `कौन सा${n ? ` ${n} करना है` : ""}: ${c.items.map((i) => i.name).join(" या ")}?`),
   whatKind: (l: Lang) => pick(l, "Happy to help! What are you in the mood for: something spicy, something light, or a dessert?", "Zaroor! Kya mann hai: kuch teekha, kuch halka, ya kuch meetha?", "ज़रूर! क्या मन है: कुछ तीखा, कुछ हल्का, या कुछ मीठा?"),
+  /** Written by code because a model tends to offer dishes that no search returned. */
+  noMatch: (l: Lang, r: Output<"search_restaurants">) => {
+    const miss: Record<string, [string, string, string]> = {
+      text: ["a different dish", "alag dish", "अलग डिश"], cuisine: ["another cuisine", "doosra cuisine", "दूसरा कुज़ीन"], price: ["over the price limit", "budget se upar", "बजट से ऊपर"], eta: ["slower", "thoda late", "थोड़ा देर से"],
+      spice: ["a different spice level", "teekhapan alag", "तीखापन अलग"], rating: ["a lower-rated restaurant", "rating kam", "रेटिंग कम"], several: ["not quite what you asked", "thoda alag", "थोड़ा अलग"],
+    };
+    const options = r.closest.slice(0, 2).map((d) => `${d.name} · ${d.restaurant_name} (₹${d.price}, ${d.eta_minutes} min, ${miss[d.misses][l === "en" ? 0 : l === "hi" ? 2 : 1]})`);
+    const why = r.hidden_by_diet_or_allergens
+      ? pick(l, "What matches isn't safe for your diet or allergies, so I left it out.", "Jo mila woh aapki diet ya allergy ke liye theek nahi, isliye hata diya.", "जो मिला वह आपकी डाइट या एलर्जी के लिए ठीक नहीं, इसलिए हटा दिया।")
+      : pick(l, "I couldn't find an exact match that's open near you.", "Bilkul waisa kuch abhi nahi mila.", "बिल्कुल वैसा कुछ अभी नहीं मिला।");
+    if (!options.length) return `${why} ${pick(l, "Would you like something else?", "Kuch aur dekhein?", "कुछ और देखें?")}`;
+    return `${why} ${pick(l, "Closest", "Sabse kareeb", "सबसे क़रीब")}: ${options.join(pick(l, " or ", " ya ", " या "))}. ${pick(l, options.length > 1 ? "Would you like one of these?" : "Would you like that?", "Inme se kuch chalega?", "इनमें से कुछ चलेगा?")}`;
+  },
   noted: (l: Lang, list: string[]) => pick(l, `Noted: ${list.join(", ")}. `, `Note kar liya: ${list.join(", ")}. `, `नोट कर लिया: ${list.join(", ")}। `),
   busy: (l: Lang) => pick(l, "I'm getting a lot of requests right now. Nothing was ordered. Please try again in a minute.", "Abhi bahut requests aa rahi hain. Kuch order nahi hua. Ek minute baad phir try karein.", "अभी बहुत अनुरोध आ रहे हैं। कुछ ऑर्डर नहीं हुआ। एक मिनट बाद फिर कोशिश करें।"),
   failed: (l: Lang) => pick(l, "Sorry, I couldn't finish that. Nothing was ordered. Please try again.", "Sorry, yeh nahi ho paya. Kuch order nahi hua. Phir se try karein.", "माफ़ कीजिए, यह नहीं हो पाया। कुछ ऑर्डर नहीं हुआ। फिर कोशिश करें।"),

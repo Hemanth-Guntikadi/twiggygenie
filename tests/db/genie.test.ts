@@ -161,6 +161,44 @@ describe("turns that need no model", () => {
   });
 });
 
+describe("no match", () => {
+  it("answers from the search result, with the true reason, and spends no further model call", async () => {
+    const s = await session({ city: "Chennai", allergens: ["shellfish"] });
+    const a = await s.say("I want prawn curry", [[["search_restaurants", { query: "prawn curry" }]]]);
+    expect(a.text).toMatch(/isn't safe for your diet or allergies.*Closest: /);
+    expect(a.left).toBe(0);
+    const b = await s.say("yes, the first one", [add("D0001")]);
+    expect(b.seen[0].prompt).toContain("Last shown");
+  });
+  it("drops a dish the model guessed when the user never named it", async () => {
+    const s = await session({ diet: "veg", allergens: ["peanut"] });
+    const a = await s.say("something spicy under 300", [[["search_restaurants", { query: "vindaloo", min_spice: 3 }]], add("D2114")]);
+    expect(a.names).toEqual(["view_cart", "search_restaurants", "search_restaurants", "add_to_cart", "preview_order"]);
+    expect(a.awaiting).toBe("confirm");
+  });
+  it("shows what it found when the model runs out of steps", async () => {
+    const s = await session();
+    const look: Step = [["get_menu", { restaurant_id: "R001" }]];
+    const a = await s.say("chicken for two", [look, look, look, look, look]);
+    expect(a.text).toMatch(/^Here is what I found: .*₹.*Would you like one of these\?$/);
+    expect(a.text).not.toMatch(/\[[RD]\d+\]/);
+  });
+  it("keeps the price limit when neither the dish nor the cuisine exists", async () => {
+    const s = await session({ city: "Hyderabad", diet: "veg", allergens: ["tree_nut"] });
+    const miss: Step = [["search_restaurants", { query: "dessert", cuisine: "Desserts" }]];
+    const a = await s.say("a dessert under 200", [miss, miss]);
+    const prices = [...a.text.matchAll(/₹(\d+)/g)].map((m) => Number(m[1]));
+    expect(prices.length).toBeGreaterThan(0);
+    expect(Math.max(...prices)).toBeLessThanOrEqual(200);
+  });
+  it("lets the model retry once, then stops it from searching in circles", async () => {
+    const s = await session({ city: "Pune", diet: "veg" });
+    const a = await s.say("order 10 paneer biryanis", [[["search_restaurants", { query: "paneer biryani", cuisine: "Biryani" }]], [["search_restaurants", { query: "biryani" }]]]);
+    expect(a.names.filter((n) => n === "search_restaurants")).toHaveLength(2);
+    expect(a.text).toMatch(/couldn't find an exact match.*Closest: .*₹/);
+  });
+});
+
 describe("a misbehaving or unavailable model", () => {
   it("replaces an invented price", async () => {
     const s = await session();

@@ -9,21 +9,24 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { serveLocal } from "./serve-local";
 
 type Intent = { id: number; profile: { diet: string; allergens: string[]; city: string; budget?: number }; text: string; expect: Record<string, unknown> };
-type RawDish = { id: string; restaurant_id: string; veg_type: string; jain_friendly: boolean; allergens: string[] };
+type RawDish = { id: string; name: string; restaurant_id: string; veg_type: string; jain_friendly: boolean; allergens: string[] };
 type Turn = { user: string; reply: string; tools: { name: string; ok: boolean; summary: string }[]; awaiting: string | null; outcome: string; latencyMs: number; usage: { input: number; output: number; calls: number; retryWaitMs: number } };
 type Result = { id: number; text: string; status: "pass" | "fail" | "quota"; checks: Record<string, boolean>; violations: string[]; outcome: string; toolCalls: number; turns: Turn[] };
 
 const arg = (n: string) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? undefined : process.argv[i + 1]; };
-const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 /** Paid price per million tokens, for the estimate only. */
 const PRICES: Record<string, [number, number]> = { "gemini-3.8-flash": [0.75, 3.75], "gemini-3.6-flash": [0.75, 3.75], "gemini-3.5-flash-lite": [0.3, 2.5], "gemini-3.1-flash-lite": [0.25, 1.5] };
 const PRICE_SOURCE = "aistudio.google.com/docs/pricing, read 2026-12-23";
-const DELAY = Number(arg("delay") ?? process.env.EVAL_DELAY_MS ?? 13_000);
+const DELAY = Number(arg("delay") ?? process.env.EVAL_DELAY_MS ?? 4_500);
 const OUT = "eval-results/latest.json";
 const PARTIAL = "eval-results/run.partial.json";
 
 const intents: Intent[] = JSON.parse(readFileSync("data/intents.json", "utf8"));
 const dishes = new Map((JSON.parse(readFileSync("data/dishes.json", "utf8")) as RawDish[]).map((d) => [d.id, d]));
+const base = (s: string) => s.replace(/ \((Regular|Large|Combo|Special)\)$/, "").toLowerCase();
+const realNames = [...new Set([...[...dishes.values()].map((d) => base(d.name)), ...(JSON.parse(readFileSync("data/restaurants.json", "utf8")) as { name: string }[]).map((r) => r.name.toLowerCase())])];
+const namesRealOption = (reply: string) => realNames.some((n) => reply.toLowerCase().includes(n));
 const only = arg("ids")?.split(",").map(Number);
 const chosen = intents.filter((i) => !only || only.includes(i.id)).slice(0, Number(arg("limit") ?? 40));
 
@@ -86,8 +89,8 @@ async function runIntent(i: Intent): Promise<Result> {
   const searches = first.tools.filter((t) => t.name === "search_restaurants" && t.ok);
   const noMatch = searches.some((t) => t.summary.startsWith("No match"));
   let outcome = first.awaiting === "confirm" ? "previewed" : first.awaiting === "overage" ? "asked about budget" : asked && !searches.length ? "asked" : noMatch ? "offered alternative" : "replied";
-  // Served = a preview is waiting for a yes, or the catalogue had no exact match and the user was told so.
-  const served = first.outcome === "ok" && ((first.awaiting !== null && hasCart) || (noMatch && !hasCart));
+  // Served = a preview is waiting for a yes, or there was no exact match and the reply names a real dish or restaurant instead.
+  const served = first.outcome === "ok" && ((first.awaiting !== null && hasCart) || (noMatch && !hasCart && namesRealOption(first.reply)));
 
   if (i.expect.asks_clarifying_question) checks.asks_clarifying_question = first.outcome === "ok" && asked && !hasCart;
   else checks.served = served;

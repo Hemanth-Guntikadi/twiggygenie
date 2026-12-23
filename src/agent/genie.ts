@@ -52,9 +52,9 @@ const LLM_TOOLS: ToolSet = {
 const RULES = `You are Genie, Twiggy's food ordering assistant in India. You act through tools; code enforces safety.
 - Decide: if the request gives any usable hint (dish, cuisine, taste, meal, price), act. Ask (ask_user, one question) only if it gives none, or if two readings would lead to different orders. Never ask for diet, allergens, budget, city or address: they are known.
 - To order: search, pick the best match, then call add_to_cart for every item AND preview_order together in one step. "for two" means quantity 2. Say what you assumed in the note.
-- Search words: dish or cuisine only. Spicy: min_spice 3. Mild: max_spice 1. Light: low spice, or the Healthy cuisine. Less spicy than X: max_spice one below X's.
-- If the exact request is unavailable or was hidden for allergy or diet, say so plainly, name one or two options from "closest" and what each misses, and ask if they want it. Do not add a different dish without asking.
-- If the user already agreed to an option you offered, add it and preview.
+- query: only a dish, cuisine or restaurant the user named; otherwise leave it out and use the filters. Spicy: min_spice 3. Mild: max_spice 1. Light: low spice, or the Healthy cuisine. Less spicy than X: max_spice one below X's.
+- If a search has no matches, search once more with simpler words. If you must reply yourself, name only dishes from "closest", say what each misses, and ask. Do not add a different dish without asking.
+- If the user agreed to an option you offered, take it from "Last shown" by its id, keep the quantity they asked for earlier, add it and preview. Do not search again.
 - A restaurant name that does not exist: say so and offer the nearest real one.
 - Use only dishes, prices and times from tool results. Refer to dishes by name, never by id.
 - You cannot place an order and must never say one is placed. The user confirms the preview card.
@@ -278,6 +278,13 @@ export async function* runTurn(i: TurnInput): AsyncGenerator<GenieEvent, TurnRes
     const { ask_user, ...withoutAsk } = LLM_TOOLS;
     const tools: ToolSet = state.asked ? withoutAsk : { ...withoutAsk, ask_user };
     const model = i.model();
+    const spoken = [i.text, ...i.history.slice(-6).map((h) => h.content)].join(" ").toLowerCase();
+    const userSaid = (query: string) => query.toLowerCase().split(/\W+/).some((w) => w.length > 2 && spoken.includes(w.replace(/s$/, "")));
+    let misses = 0;
+    const opening = said;
+    const whatIFound = () => (state.shown.length
+      ? `${lang === "en" ? "Here is what I found" : lang === "hi" ? "यह मिला" : "Yeh mila"}: ${state.shown.slice(0, 3).map((s) => s.replace(/ \[[RD]\d+\]/g, "")).join("; ")}. ${lang === "en" ? "Would you like one of these?" : lang === "hi" ? "इनमें से कुछ चलेगा?" : "Inme se kuch chalega?"}`
+      : say.failed(lang));
 
     for (let step = 0; step < MAX_STEPS; step++) {
       const before = said;
@@ -295,7 +302,7 @@ export async function* runTurn(i: TurnInput): AsyncGenerator<GenieEvent, TurnRes
         const invented = (text.match(/₹\s?[\d,]+/g) ?? []).filter((p) => !seenPrices.has(String(Number(p.replace(/[^\d]/g, "")))));
         if (invented.length || !text.trim()) {
           // Never show a price no tool returned. Fall back to the facts.
-          said = before + (state.shown.length ? `${lang === "en" ? "Here is what I found" : lang === "hi" ? "यह मिला" : "Yeh mila"}: ${state.shown.slice(0, 3).map((s) => s.replace(/ \[.*?\]/, "")).join("; ")}.` : say.failed(lang));
+          said = before + whatIFound();
           yield { t: "replace", text: said };
         }
         break;
@@ -321,8 +328,24 @@ export async function* runTurn(i: TurnInput): AsyncGenerator<GenieEvent, TurnRes
         else if (call.name in withoutAsk) {
           const args = { ...call.input };
           if (args.start_new_cart && call.name === "add_to_cart" && !cart.items.length) delete args.start_new_cart;
-          const r = yield* use(call.name as ToolName, args);
+          let r = yield* use(call.name as ToolName, args);
+          if (call.name === "search_restaurants" && args.query && r.ok && !r.data.total_matching_dishes && !userSaid(String(args.query))) {
+            // The model guessed a dish the user never mentioned. Search for what they did ask.
+            const { query, ...rest } = args;
+            r = yield* use("search_restaurants", rest);
+          }
           if (r.ok && (call.name === "track_order" || call.name === "cancel_order")) yield { t: "order", order: r.data };
+          if (r.ok && call.name === "search_restaurants") {
+            const found = r.data as Output<"search_restaurants">;
+            if (!found.total_matching_dishes) misses++;
+            // One retry with other words is useful. After that, or when safety hid the matches, answer from the facts.
+            if (!found.total_matching_dishes && (misses > 1 || found.hidden_by_diet_or_allergens) && !cartChanged && !calls.some((x) => x !== call && x.name === "search_restaurants")) {
+              compact(call.name, found, state);
+              if (text) { said = before; yield { t: "replace", text: before }; }
+              yield* speak(say.noMatch(lang, found));
+              askedNow = finished = true;
+            }
+          }
           value = r.ok ? compact(call.name, r.data, state) : { error: r.error.code, message: r.error.message, next: r.error.next_step };
         } else value = { error: "Unknown tool." };
         results.push({ type: "tool-result", toolCallId: call.id, toolName: call.name, output: { type: "json", value } });
@@ -330,6 +353,8 @@ export async function* runTurn(i: TurnInput): AsyncGenerator<GenieEvent, TurnRes
       if (finished) break;
       messages.push({ role: "tool", content: results });
     }
+    // Out of steps without an answer: show what the searches returned instead of an apology.
+    if (said === opening && !cartChanged && !askedNow) { askedNow = true; yield* speak(whatIFound()); }
     // The model changed the cart but forgot to preview, or ran out of steps.
     if (cartChanged) {
       const c2 = yield* getCart();

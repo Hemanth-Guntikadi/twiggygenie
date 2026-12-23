@@ -26,6 +26,7 @@ Every rule lives once, in `src/services` and `src/domain`. The REST routes and t
 
 `users` own `sessions`, `mcp_tokens`, one `carts` row, `order_previews`, `orders`, `conversations` and `group_carts`. `restaurants` have `dishes`. `carts` have `cart_items`; `orders` have `order_items` (name and price copied at purchase) and `order_events`; `conversations` have `messages`.
 
+- Our tables live in their own Postgres schema, `twiggy_genie`, so the app can share a database.
 - Money is whole rupees, stored as integers; the dataset has no paise.
 - Session tokens, MCP tokens, group links and confirmation ids are stored only as SHA-256 hashes. Passwords use bcrypt.
 - Row Level Security is on for every table with no policies, so Supabase's public Data API returns nothing. Prisma connects as the owner and bypasses RLS, so each service query is also scoped by user id, and tests check that one user cannot reach another's cart, preview, order or conversation.

@@ -27,19 +27,33 @@ export function restaurantView(r: Restaurant) {
   };
 }
 
-const STOP = new Set("a an the of for in on to me my i some any with without and or please get order want food dish dishes something from restaurant meal lunch dinner breakfast".split(" "));
+const STOP = new Set(`a an the of for in on to me my i some any with without and or please get order want food dish dishes something from restaurant meal lunch dinner breakfast
+  spicy hot teekha tikha mild light halka cheap sasta quick fast tasty nice good best vegetarian vegan jain special popular less not non no too`.split(/\s+/));
 const CUISINE_WORDS: Record<string, string> = { dessert: "Desserts", sweet: "Desserts", meetha: "Desserts", mithai: "Desserts", chinese: "Chinese", biryani: "Biryani", seafood: "Seafood", healthy: "Healthy", chaat: "Street Food", "street food": "Street Food", "south indian": "South Indian", "north indian": "North Indian", punjabi: "North Indian" };
 const singular = (w: string) => (w.length > 3 ? w.replace(/(?<=[^s])s$/, "") : w);
-const tokens = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).map(singular).filter((w) => w && !STOP.has(w));
+const tokens = (s: string) => s.toLowerCase().replace(/\bnon[- ]?veg(etarian)?\b/g, " ").replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).map(singular).filter((w) => w && !STOP.has(w));
 
 /** 1 when every word matches the dish, its cuisine or its restaurant; otherwise the share that does. */
-function textScore(words: string[], d: Dish, r: Restaurant): number {
+function textScore(words: string[], d: Dish, r: Restaurant | null): number {
   if (!words.length) return 1;
-  const hay = tokens(`${d.name} ${r.cuisine} ${r.name}`);
+  const hay = tokens(r ? `${d.name} ${r.cuisine} ${r.name}` : d.name);
   return words.filter((w) => hay.some((h) => h === w || (w.length > 3 && h.startsWith(w)))).length / words.length;
 }
 
-export async function searchRestaurants(user: User, a: SearchArgs) {
+/** Clients often put taste or diet words in the query, where they match no dish name. Treat them as the filters they are. */
+function wordsToFilters(a: SearchArgs): SearchArgs {
+  const q = ` ${(a.query ?? "").toLowerCase()} `;
+  return {
+    ...a,
+    minSpice: a.minSpice ?? (a.maxSpice == null && / (spicy|teekha|tikha) /.test(q) && !/ (less|not|non|no) (too )?spicy /.test(q) ? 3 : undefined),
+    maxSpice: a.maxSpice ?? (a.minSpice == null && / (mild|(less|not|non|no) (too )?spicy) /.test(q) ? 1 : undefined),
+    veg: a.veg ?? (/(?<!non[- ]) (pure veg|vegetarian) /.test(q) && !/non[- ]vegetarian/.test(q) ? true : undefined),
+    jain: a.jain ?? (/ jain /.test(q) ? true : undefined),
+  };
+}
+
+export async function searchRestaurants(user: User, args: SearchArgs) {
+  const a = wordsToFilters(args);
   const city = a.city ? normalizeCity(a.city) : user.city;
   if (!city) throw new AppError("INVALID_INPUT", `Unknown city "${a.city}".`, "Leave city out to use the user's own city.");
   if (city !== user.city) throw new AppError("OUT_OF_DELIVERY_AREA", `This user's address is in ${user.city}, so ${city} restaurants cannot deliver.`, `Search again without city to see ${user.city}.`);
@@ -70,7 +84,7 @@ export async function searchRestaurants(user: User, a: SearchArgs) {
     ...(a.minRating != null ? { rating: (d) => d.restaurant.rating >= a.minRating! } : {}),
   };
   const passing = (skip?: string) => safe.filter((d) => Object.entries(wants).every(([k, f]) => k === skip || f(d)));
-  const score = (d: Row) => textScore(words, d, d.restaurant) * 100 + d.rating + d.restaurant.rating / 2 - dishEta(user, d, d.restaurant) / 60 + (a.minSpice ? d.spiceLevel / 5 : 0);
+  const score = (d: Row) => textScore(words, d, d.restaurant) * 100 + textScore(words, d, null) * 50 /* a dosa beats a brownie from "Dosa House" */ + d.rating + d.restaurant.rating / 2 - dishEta(user, d, d.restaurant) / 60 + (a.minSpice ? d.spiceLevel / 5 : 0);
   const rank = (list: Row[]) => {
     const seen = new Set<string>(); // the data repeats dish names inside a restaurant; show the best of each
     return [...list].sort((x, y) => score(y) - score(x) || x.id.localeCompare(y.id)).filter((d) => {
@@ -93,6 +107,12 @@ export async function searchRestaurants(user: User, a: SearchArgs) {
       if (miss === "price") near.sort((x, y) => x.price - y.price);
       if (miss === "eta") near.sort((x, y) => dishEta(user, x, x.restaurant) - dishEta(user, y, y.restaurant));
       closest.push(...near.slice(0, 2).map((d) => ({ ...dishView(user, d, d.restaurant), restaurant_id: d.restaurantId, restaurant_name: safeName(d.restaurant.name), misses: miss })));
+    }
+    if (!closest.length) {
+      // Dropping any one wish was not enough. Another dish within the same price, time and spice limits
+      // is more useful than the right word at four times the price, so give up the wording first.
+      const sameLimits = safe.filter((d) => Object.entries(wants).every(([k, f]) => k === "text" || k === "cuisine" || f(d)));
+      closest = rank(sameLimits.length ? sameLimits : safe).slice(0, 2).map((d) => ({ ...dishView(user, d, d.restaurant), restaurant_id: d.restaurantId, restaurant_name: safeName(d.restaurant.name), misses: "several" }));
     }
     closest = closest.slice(0, 5);
   }

@@ -36,6 +36,16 @@ describe("search", () => {
     expect(egg.restaurants.flatMap((r) => r.dishes).every((d) => /egg fried rice/i.test(d.name))).toBe(true);
     expect((await searchRestaurants(user, { query: "desserts" })).total_matching_dishes).toBeGreaterThan(0);
   });
+  it("reads taste and diet words in the query as filters", async () => {
+    const { user } = await newUser();
+    const all = async (query: string) => (await searchRestaurants(user, { query, limit: 20 })).restaurants.flatMap((r) => r.dishes);
+    expect((await all("spicy")).every((d) => d.spice_level >= 3)).toBe(true);
+    expect((await all("spicy vegetarian dosa")).every((d) => d.spice_level >= 3 && d.veg_type === "veg")).toBe(true);
+    expect((await all("spicy vegetarian dosa"))[0].name).toMatch(/dosa/i);
+    expect((await all("less spicy")).every((d) => d.spice_level <= 1)).toBe(true);
+    expect((await all("non-vegetarian")).some((d) => d.veg_type === "nonveg")).toBe(true);
+    for (const q of ["spicy", "spicy vegetarian dosa", "less spicy"]) expect((await all(q)).length).toBeGreaterThan(0);
+  });
   it("names the constraint the closest options miss, and never relaxes safety", async () => {
     const { user } = await newUser({ diet: "nonveg", allergens: ["shellfish"], city: "Chennai" });
     const res = await searchRestaurants(user, { query: "prawn curry" });

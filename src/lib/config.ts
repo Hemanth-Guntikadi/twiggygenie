@@ -18,5 +18,5 @@ export const config = {
   get simulatorSpeed() { return int("SIMULATOR_SPEED", 6) || 1; },
   /** is_open=false always closes a restaurant. This also applies its open_hours. */
   get enforceOpenHours() { return process.env.ENFORCE_OPEN_HOURS !== "false"; },
-  get geminiModel() { return process.env.GEMINI_MODEL || "gemini-3.8-flash"; },
+  get geminiModel() { return process.env.GEMINI_MODEL || "gemini-3.5-flash-lite"; },
 };
