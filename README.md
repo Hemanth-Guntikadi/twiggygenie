@@ -133,7 +133,9 @@ The microphone needs HTTPS or localhost. Voice text goes through the same agent 
 
 ## Deploy
 
-The [Dockerfile](Dockerfile) runs on any host with long-lived processes and HTTPS. [render.yaml](render.yaml) is a ready Render blueprint: create a Blueprint from the repo and fill in `DATABASE_URL`, `DIRECT_URL` (Supabase's session pooler string works for both) and `GEMINI_API_KEY`. The container migrates and seeds on start. Do not use serverless functions: live tracking keeps connections open.
+**Vercel:** import the repo and set `DATABASE_URL` (Supabase transaction pooler, port 6543), `DIRECT_URL` (session pooler, port 5432), `GEMINI_API_KEY` and `ENFORCE_OPEN_HOURS=false`. [vercel.json](vercel.json) runs functions in Dublin, next to the database, and migrates and seeds during the build. Live tracking streams end after 4.5 minutes and the browser reconnects; the per-IP rate limit counts per instance.
+
+**A server or container:** the [Dockerfile](Dockerfile) runs on any host with long-lived processes and HTTPS. [render.yaml](render.yaml) is a ready Render blueprint: create a Blueprint from the repo and fill in `DATABASE_URL`, `DIRECT_URL` (Supabase's session pooler string works for both) and `GEMINI_API_KEY`. The container migrates and seeds on start.
 
 To avoid cold starts and pauses while tests run:
 

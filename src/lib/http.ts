@@ -31,7 +31,7 @@ export async function body<S extends z.ZodType>(request: Request, schema: S): Pr
 }
 
 const hits = new Map<string, { n: number; reset: number }>();
-/** Per-process limiter; enough for the single long-lived server this app runs on. */
+/** Per-process limiter. On a serverless host each instance counts separately, so there it is only a soft limit. */
 export function rateLimit(request: Request, bucket: string, max: number, windowMs = 60_000) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "local";
   const t = Date.now();

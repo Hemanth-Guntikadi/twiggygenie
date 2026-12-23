@@ -4,10 +4,15 @@ import { db } from "@/lib/db";
 import { type GenieEvent, runTurn, type TurnResult } from "@/agent/genie";
 import { geminiModel } from "@/agent/llm";
 import { connectMcp } from "@/agent/mcp";
+import { handleMcp } from "@/mcp/server";
 import { type State, stateSchema } from "@/agent/state";
 import type { Prisma, User } from "@/generated/prisma/client";
 import { createMcpToken } from "./auth";
 import { usualOrder } from "./memory";
+
+/** Serverless hosts have no local port to call, so there the same /mcp handler runs in-process: same protocol, token and rules. */
+const inProcess: typeof fetch = (url, init) => handleMcp(new Request(url, init));
+const mcpFetch = () => (process.env.VERCEL ? inProcess : undefined);
 
 const TURN_TOKEN_TTL_MS = 10 * 60_000;
 
@@ -30,7 +35,7 @@ export async function* chat(user: User, o: Options): AsyncGenerator<ChatEvent> {
   const usual = await usualOrder(user);
   // A short-lived token for this turn, so Genie is authenticated exactly like any other MCP client.
   const token = await createMcpToken(user.id, "Genie turn", "genie", TURN_TOKEN_TTL_MS);
-  const mcp = await connectMcp(token.token, o.fetchImpl);
+  const mcp = await connectMcp(token.token, o.fetchImpl ?? mcpFetch());
   const cards: Record<string, unknown> = {};
   try {
     const turn = runTurn({

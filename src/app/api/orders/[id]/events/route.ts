@@ -2,6 +2,9 @@ import { type IdParams, requireUser, route } from "@/lib/http";
 import { trackOrder } from "@/services/orders";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
+/** End cleanly before a serverless host cuts the request off; EventSource then reconnects by itself. */
+const MAX_STREAM_MS = 270_000;
 
 /** Live tracking. Each connection sends the current state first, so a browser reconnect needs no replay. */
 export const GET = route(async (request, { params }: IdParams) => {
@@ -10,6 +13,7 @@ export const GET = route(async (request, { params }: IdParams) => {
   const first = await trackOrder(user, id); // a 404 here is a normal JSON error
   const encoder = new TextEncoder();
   let timer: NodeJS.Timeout | undefined;
+  const endAt = Date.now() + MAX_STREAM_MS;
   const stream = new ReadableStream({
     start(controller) {
       const stop = () => { clearTimeout(timer); try { controller.close(); } catch { /* already closed */ } };
@@ -23,7 +27,7 @@ export const GET = route(async (request, { params }: IdParams) => {
       };
       const tick = async () => {
         try {
-          if (push(await trackOrder(user, id))) return stop();
+          if (push(await trackOrder(user, id)) || Date.now() > endAt) return stop();
           timer = setTimeout(tick, 2000);
         } catch { stop(); }
       };

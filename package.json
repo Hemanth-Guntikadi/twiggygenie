@@ -12,6 +12,7 @@
     "@modelcontextprotocol/server": "^2.6.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "@vercel/functions": "^4.0.7",
     "ai": "^7.1.18",
     "bcryptjs": "^3.0.3",
     "dotenv": "^18.0.10",
