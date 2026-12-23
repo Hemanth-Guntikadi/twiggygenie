@@ -7,6 +7,7 @@ import { connectMcp } from "@/agent/mcp";
 import { type State, stateSchema } from "@/agent/state";
 import type { Prisma, User } from "@/generated/prisma/client";
 import { createMcpToken } from "./auth";
+import { usualOrder } from "./memory";
 
 const TURN_TOKEN_TTL_MS = 10 * 60_000;
 
@@ -26,6 +27,7 @@ export async function* chat(user: User, o: Options): AsyncGenerator<ChatEvent> {
   const recent = await db.message.findMany({ where: { conversationId: conversation.id }, orderBy: { createdAt: "desc" }, take: 6 });
   await db.message.create({ data: { conversationId: conversation.id, role: "user", content: o.text } });
 
+  const usual = await usualOrder(user);
   // A short-lived token for this turn, so Genie is authenticated exactly like any other MCP client.
   const token = await createMcpToken(user.id, "Genie turn", "genie", TURN_TOKEN_TTL_MS);
   const mcp = await connectMcp(token.token, o.fetchImpl);
@@ -35,6 +37,8 @@ export async function* chat(user: User, o: Options): AsyncGenerator<ChatEvent> {
       user, text: o.text, confidence: o.confidence,
       history: recent.reverse().map((m) => ({ role: m.role as "user" | "assistant", content: m.content })),
       state: stateSchema.parse(conversation.state), mcp: mcp.call, model: o.model ?? geminiModel,
+      usual: async () => usual?.items ?? [],
+      hints: usual ? `Usual order: ${usual.items.map((x) => `${x.quantity} x ${x.name} [${x.dishId}]`).join("; ")} from ${usual.restaurant}.` : "",
     });
     let next = await turn.next();
     while (!next.done) {
