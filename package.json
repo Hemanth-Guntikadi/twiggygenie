@@ -45,6 +45,7 @@
     "test:db": "vitest run --project db",
     "typecheck": "tsc --noEmit",
     "db:migrate": "prisma migrate deploy",
-    "db:seed": "tsx scripts/seed.ts"
+    "db:seed": "tsx scripts/seed.ts",
+    "db:dev": "tsx scripts/dev-db.ts"
   }
 }
