@@ -4,12 +4,12 @@ Order food from any AI assistant over MCP, or from Genie, Twiggy's own web agent
 
 One Next.js app serves everything from one URL: the web app, the REST API under `/api`, and the MCP server at `/mcp`.
 
-**Live URL:** not deployed yet
+**Live URL:** https://twiggy-genie-52vg.onrender.com
 
 ## Get a test token
 
 ```bash
-curl -X POST https://YOUR_HOST/api/eval/token \
+curl -X POST https://twiggy-genie-52vg.onrender.com/api/eval/token \
   -H 'content-type: application/json' \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 # {"token":"twg_..."}
@@ -18,7 +18,7 @@ curl -X POST https://YOUR_HOST/api/eval/token \
 Each call creates a fresh user with a default address in that city. `diet` is `veg`, `eggetarian`, `nonveg` or `jain`; `budget` is optional. Use the token as the bearer token for `/mcp`:
 
 ```bash
-curl -X POST https://YOUR_HOST/mcp \
+curl -X POST https://twiggy-genie-52vg.onrender.com/mcp \
   -H 'authorization: Bearer twg_...' -H 'content-type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_restaurants","arguments":{"min_spice":3,"max_total":300}}}'
 ```
@@ -30,14 +30,14 @@ People with an account create and revoke tokens on the Settings page.
 **MCP Inspector**
 
 ```bash
-npx @modelcontextprotocol/inspector --cli https://YOUR_HOST/mcp --transport http \
+npx @modelcontextprotocol/inspector --cli https://twiggy-genie-52vg.onrender.com/mcp --transport http \
   --header "Authorization: Bearer twg_..." --method tools/list
 ```
 
 **Cursor**, in `.cursor/mcp.json`:
 
 ```json
-{ "mcpServers": { "twiggy": { "url": "https://YOUR_HOST/mcp", "headers": { "Authorization": "Bearer twg_..." } } } }
+{ "mcpServers": { "twiggy": { "url": "https://twiggy-genie-52vg.onrender.com/mcp", "headers": { "Authorization": "Bearer twg_..." } } } }
 ```
 
 **Claude Desktop** starts local servers from its config file and cannot attach a bearer header to a remote one there, so use the `mcp-remote` bridge in `claude_desktop_config.json`:
@@ -47,7 +47,7 @@ npx @modelcontextprotocol/inspector --cli https://YOUR_HOST/mcp --transport http
   "mcpServers": {
     "twiggy": {
       "command": "npx",
-      "args": ["-y", "mcp-remote", "https://YOUR_HOST/mcp", "--header", "Authorization:${TWIGGY_AUTH}"],
+      "args": ["-y", "mcp-remote", "https://twiggy-genie-52vg.onrender.com/mcp", "--header", "Authorization:${TWIGGY_AUTH}"],
       "env": { "TWIGGY_AUTH": "Bearer twg_..." }
     }
   }
